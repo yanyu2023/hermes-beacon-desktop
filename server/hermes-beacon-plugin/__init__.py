@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import threading
 import time
 from typing import Any, Dict, Optional
@@ -29,9 +30,10 @@ HOOKS: Dict[str, tuple] = {
     "post_llm_call": ("working", "LlmDone"),
     "pre_tool_call": ("working", "PreToolUse"),
     "post_tool_call": ("working", "PostToolUse"),
-    # 回合真正结束（agent 循环停下）才把球交回给用户，这才是实时的「干完了」
-    "agent_loop_stopped": ("attention", "TurnEnd"),
-    "on_session_end": ("attention", "Stop"),
+    # 中断（/stop、/new 打断）不是「等你回话」，别闪
+    "agent_loop_stopped": ("idle", "Interrupted"),
+    # 回合结束默认放回不闪的空闲；只有这一轮真的在问用户（见 _asks_user）才交球闪烁
+    "on_session_end": ("idle", "TurnEnd"),
     "on_session_finalize": ("idle", "SessionEnd"),
     "on_session_reset": ("idle", "SessionStart"),
 }
@@ -42,6 +44,25 @@ JUGGLING_TOOLS = {"delegate_task", "spawn_agent", "parallel"}
 _queue: "queue.Queue[Optional[dict]]" = queue.Queue(maxsize=500)
 _worker_started = False
 _worker_lock = threading.Lock()
+
+# 最近一轮的回复文本（按 session_id），用来判断这轮是不是在问用户。
+# post_llm_call 先于 on_session_end 触发（同一 turn_finalizer 内先后执行），
+# 所以 on_session_end 时能拿到本轮最终回复。
+_last_reply: Dict[str, tuple] = {}
+_reply_lock = threading.Lock()
+
+# 编号选项：行首 "1." "2、" "3)" 之类
+_OPTION_RE = re.compile(r"^\s*[1-9]\s*[.、)）]\s", re.M)
+
+
+def _asks_user(text: str) -> bool:
+    """这一轮回复是不是在等用户拍板：末尾有问号，或者给了两个以上编号选项。"""
+    if not text:
+        return False
+    tail = text[-800:]
+    if "？" in tail or "?" in tail:
+        return True
+    return len(_OPTION_RE.findall(tail)) >= 2
 
 
 def _debug(msg: str) -> None:
@@ -142,6 +163,30 @@ def _make_callback(hook_name: str):
             tool_name = kwargs.get("tool_name") or kwargs.get("name") or ""
             if isinstance(tool_name, str) and tool_name:
                 extra["tool"] = tool_name[:64]
+
+            sid = _session_id(kwargs)
+
+            # 先记下本轮最终回复，on_session_end 时用来判断要不要交球
+            if hook_name == "post_llm_call":
+                resp = kwargs.get("assistant_response")
+                if isinstance(resp, str) and resp.strip():
+                    with _reply_lock:
+                        _last_reply[sid] = (resp[-4000:], time.time())
+                _emit("working", "LlmDone", kwargs)
+                return
+
+            # 回合收尾：中断 -> 不闪；这轮在问用户 -> 交球闪烁；其余 -> 普通空闲
+            if hook_name == "on_session_end":
+                with _reply_lock:
+                    item = _last_reply.pop(sid, None)
+                text = item[0] if item else ""
+                if kwargs.get("interrupted"):
+                    _emit("idle", "Interrupted", kwargs)
+                elif _asks_user(text):
+                    _emit("attention", "AskUser", kwargs)
+                else:
+                    _emit("idle", "TurnEnd", kwargs)
+                return
 
             if hook_name == "pre_tool_call":
                 if tool_name in JUGGLING_TOOLS:

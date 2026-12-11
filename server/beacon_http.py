@@ -28,7 +28,8 @@ VALID_STATES = {
 }
 
 # 状态衰减（秒）
-IDLE_AFTER = int(os.environ.get("BEACON_IDLE_AFTER", "60"))       # 干活态 5 分钟无事件 -> idle
+IDLE_AFTER = int(os.environ.get("BEACON_IDLE_AFTER", "60"))       # 干活态 60 秒无事件 -> idle
+ATTENTION_AFTER = int(os.environ.get("BEACON_ATTENTION_AFTER", "600"))  # 「球在你这边」10 分钟没回应 -> 普通 idle（不再呼吸）
 SLEEP_AFTER = int(os.environ.get("BEACON_SLEEP_AFTER", "1800"))    # 30 分钟无事件 -> sleeping
 FORGET_AFTER = int(os.environ.get("BEACON_FORGET_AFTER", "86400"))  # 24 小时清空
 
@@ -94,6 +95,9 @@ def _effective() -> dict:
         state, snap["tool"] = "offline", ""
     elif age > SLEEP_AFTER:
         state, snap["tool"] = "sleeping", ""
+    elif age > ATTENTION_AFTER and state == "attention":
+        # 回合答完在等你回话，超过 10 分钟还没动静就退回普通空闲，不再呼吸
+        state, snap["tool"] = "idle", ""
     elif age > IDLE_AFTER and state in {"working", "thinking", "juggling", "notification"}:
         state, snap["tool"] = "idle", ""
 
