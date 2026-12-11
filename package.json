@@ -1,6 +1,6 @@
 {
   "name": "hermes-beacon",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "description": "Hermes 信使灯：在桌面上显示 Hermes 的工作状态",
   "productName": "Hermes Beacon",
   "main": "main.js",
