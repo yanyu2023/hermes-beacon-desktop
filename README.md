@@ -6,8 +6,6 @@
 
 <p align="center">一个展示 Hermes 工作状态的桌面小屏幕</p>
 
-三处都能看到：
-
 <p align="center">
   <img src="assets/forms.png" width="100%" alt="系统托盘 / 常规模式 / 桌面快捷方式">
 </p>
