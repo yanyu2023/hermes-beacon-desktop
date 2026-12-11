@@ -1,0 +1,17 @@
+[Unit]
+Description=Hermes Beacon 状态服务（信使灯用）
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Environment=HERMES_HOME=/root/.hermes
+Environment=BEACON_PORT=8099
+ExecStart=/usr/bin/python3 /root/.hermes/scripts/beacon_http.py
+Restart=always
+RestartSec=3
+StandardOutput=append:/root/.hermes/logs/beacon-http.log
+StandardError=append:/root/.hermes/logs/beacon-http.log
+
+[Install]
+WantedBy=multi-user.target

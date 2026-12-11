@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>设置</title>
+<style>
+  body {
+    margin: 0; padding: 16px 20px;
+    font: 13px/1.6 "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: #222; background: #fafafa;
+  }
+  h3 { margin: 0 0 14px; font-size: 14px; font-weight: 600; }
+  label { display: block; margin: 12px 0 4px; color: #555; }
+  input[type=text], input[type=password], select {
+    width: 100%; box-sizing: border-box; padding: 7px 9px;
+    border: 1px solid #d0d0d0; border-radius: 6px; font-size: 13px;
+    font-family: Consolas, monospace; background: #fff;
+  }
+  select { font-family: "Microsoft YaHei", sans-serif; cursor: pointer; }
+  .addr { display: flex; align-items: stretch; }
+  .addr input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .addr .suffix {
+    display: flex; align-items: center; padding: 0 10px;
+    border: 1px solid #d0d0d0; border-left: none;
+    border-radius: 0 6px 6px 0; background: #f0f0f0; color: #888;
+    font-family: Consolas, monospace; font-size: 13px; white-space: nowrap;
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+  button {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid #c8c8c8;
+    background: #fff; cursor: pointer; font-size: 13px;
+  }
+  button.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+  #result { margin-top: 10px; font-size: 12px; min-height: 18px; }
+  .ok { color: #1a7f37; }
+  .bad { color: #b3261e; }
+  .hint { color: #888; font-size: 12px; margin-top: 12px; line-height: 1.7; }
+  .hint b { color: #555; }
+</style>
+</head>
+<body>
+  <h3>连接设置</h3>
+
+  <label>协议</label>
+  <select id="proto">
+    <option value="https">https —— 外网 / 有域名</option>
+    <option value="http">http —— 局域网</option>
+  </select>
+
+  <label>地址</label>
+  <div class="addr">
+    <input id="host" type="text" placeholder="" />
+    <span class="suffix">/state</span>
+  </div>
+
+  <label>密钥（可留空）</label>
+  <input id="token" type="password" placeholder="服务端没设密钥就不用填" />
+
+  <div class="row">
+    <button id="test">测试连接</button>
+    <button id="save" class="primary">保存并应用</button>
+  </div>
+  <div id="result"></div>
+
+  <div class="hint">
+    <b>局域网</b>：协议选 http，地址填内网 IP，例如 <code>192.168.0.100:8099</code><br>
+    <b>外网</b>：协议选 https，地址填域名和端口；走 443 时端口可省略<br>
+    后面那段 <code>/state</code> 是固定的，不用自己写
+  </div>
+<script src="settings.js"></script>
+</body>
+</html>

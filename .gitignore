@@ -1,0 +1,32 @@
+# 依赖（一百多 MB，永远不提交）
+node_modules/
+
+# 构建产物
+build-win/
+dist/
+dist-out/
+*.zip
+*.7z
+*.tar.gz
+
+# 备份文件
+*.bak
+*.bak-*
+*.orig
+*.rej
+
+# 本机配置：含服务器地址和访问密钥，绝对不要提交
+config.json
+config.local.json
+
+# 环境变量与密钥
+.env
+.env.*
+*_token
+secrets/
+
+# 日志与系统垃圾
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

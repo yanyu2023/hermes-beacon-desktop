@@ -1,0 +1,17 @@
+{
+  "name": "hermes-beacon",
+  "version": "1.2.6",
+  "description": "Hermes 信使灯：在桌面上显示 Hermes 的工作状态",
+  "productName": "Hermes Beacon",
+  "main": "main.js",
+  "author": "Hermes Agent",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . HermesBeacon --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --asar --prune=true"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-packager": "^17.1.2"
+  }
+}

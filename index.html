@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Hermes 信使灯</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    cursor: grab;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  body:active { cursor: grabbing; }
+
+  /* 外层：渐变发光边框 */
+  #frame {
+    position: absolute;
+    inset: 0;
+    border-radius: 9%;
+    padding: 1.3%;
+    background: linear-gradient(160deg,
+      rgba(125,211,252,0.95) 0%,
+      rgba(14,165,233,0.55) 18%,
+      rgba(30,58,138,0.35) 45%,
+      rgba(30,64,175,0.5) 72%,
+      rgba(56,189,248,0.9) 100%);
+    box-shadow:
+      0 0 5vmin rgba(56,189,248,0.28),
+      0 0 1.6vmin rgba(125,211,252,0.35);
+    transition: background 320ms ease, box-shadow 320ms ease;
+  }
+
+  /* 内层黑屏 */
+  #screen {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 8%;
+    background: radial-gradient(120% 90% at 50% 0%, #101a2b 0%, #070b12 55%, #04070c 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: max(1.5px, 0.9vmin);
+    overflow: hidden;
+  }
+
+  /* 上下亮光弧 */
+  #screen::before, #screen::after {
+    content: "";
+    position: absolute;
+    left: 12%; right: 12%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(125,211,252,0.85), transparent);
+  }
+  #screen::before { top: 5%; }
+  #screen::after { bottom: 5%; }
+
+  #en {
+    font-family: "Segoe UI Semibold", "Segoe UI", sans-serif;
+    font-size: 8vw;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    color: #2ec7f0;
+    text-shadow: 0 0 1.6vmin rgba(46,199,240,0.55);
+    line-height: 1.05;
+    white-space: nowrap;
+    transition: color 320ms ease, text-shadow 320ms ease;
+  }
+
+  #zh {
+    font-size: 22vw;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: #ffffff;
+    text-shadow: 0 0 2vmin rgba(255,255,255,0.20);
+    line-height: 1.15;
+    white-space: nowrap;
+    transition: color 320ms ease;
+  }
+
+  /* —— 四种状态配色 —— */
+  body.s-working #en { color: #2ec7f0; text-shadow: 0 0 1.6vmin rgba(46,199,240,0.55); }
+
+  body.s-error #en { color: #ff5d5d; text-shadow: 0 0 1.6vmin rgba(255,93,93,0.55); }
+  body.s-error #frame {
+    background: linear-gradient(160deg,
+      rgba(252,165,165,0.95) 0%, rgba(239,68,68,0.55) 20%,
+      rgba(127,29,29,0.35) 50%, rgba(220,38,38,0.9) 100%);
+    box-shadow: 0 0 5vmin rgba(239,68,68,0.30), 0 0 1.6vmin rgba(252,165,165,0.35);
+  }
+
+  body.s-idle #en { color: #34d399; text-shadow: 0 0 1.2vmin rgba(52,211,153,0.35); }
+  body.s-idle #zh { color: #d6f5e6; }
+  body.s-idle #frame {
+    background: linear-gradient(160deg,
+      rgba(110,231,183,0.75) 0%, rgba(16,185,129,0.45) 30%,
+      rgba(6,78,59,0.45) 70%, rgba(52,211,153,0.7) 100%);
+    box-shadow: 0 0 3vmin rgba(16,185,129,0.20);
+  }
+
+  /* 球在你这边：同样显示空闲，但加慢呼吸 */
+  body.s-attention #en { color: #34d399; text-shadow: 0 0 1.6vmin rgba(52,211,153,0.55); }
+  body.s-attention #zh { color: #ffffff; text-shadow: 0 0 2vmin rgba(255,255,255,0.18); }
+  body.s-attention #frame {
+    background: linear-gradient(160deg,
+      rgba(167,243,208,0.95) 0%, rgba(16,185,129,0.6) 25%,
+      rgba(6,78,59,0.45) 70%, rgba(52,211,153,0.95) 100%);
+    box-shadow: 0 0 4.5vmin rgba(16,185,129,0.30), 0 0 1.6vmin rgba(167,243,208,0.4);
+  }
+  body.s-attention #screen { animation: breathe 2.4s ease-in-out infinite; }
+
+  @keyframes breathe { 0%,100% { opacity: 1; } 50% { opacity: 0.62; } }
+
+  body.s-offline #en { color: #e0a93a; text-shadow: 0 0 1.2vmin rgba(224,169,58,0.40); }
+  body.s-offline #zh { color: #f0d08a; }
+  body.s-offline #frame {
+    background: linear-gradient(160deg,
+      rgba(253,224,71,0.70) 0%, rgba(161,98,7,0.45) 30%,
+      rgba(66,32,6,0.50) 70%, rgba(234,179,8,0.70) 100%);
+    box-shadow: 0 0 3vmin rgba(234,179,8,0.22);
+  }
+  body.s-offline #screen { animation: breathe 2.4s ease-in-out infinite; }
+
+  /* ============ 仿桌面图标模式 ============ */
+  #iconwrap { display: none; }
+  body.style-icon #frame { display: none; }
+  body.style-icon { background: transparent; }
+  body.style-icon #iconwrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 状态色变量（icon 模式用，深蓝灰屏配亮色字；语义与托盘一致） */
+  body.s-working   { --fg: #fcd34d; }   /* 工作中：黄 */
+  body.s-idle      { --fg: #4ade80; }   /* 空闲：绿 */
+  body.s-attention { --fg: #4ade80; }   /* 等你查看：绿（靠呼吸区分） */
+  body.s-error     { --fg: #f87171; }   /* 出错了：红 */
+  body.s-offline   { --fg: #cbd5e1; }   /* 失联：灰 */
+
+  /* 外层白色细框（3%）+ 外阴影 */
+  #tile {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    height: 100vw;                 /* 窗口宽 = 方块高，正方形 */
+    border-radius: 24%;
+    padding: 3%;
+    display: flex;
+    background: linear-gradient(180deg, #ffffff 0%, #eef0f2 100%);
+    box-shadow: 0 1.2vw 3.4vw rgba(0, 0, 0, .60),
+                0 0.2vw 0.5vw rgba(0, 0, 0, .40);
+  }
+  /* 黑色内块 */
+  #tile .body {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 22%;
+    background: linear-gradient(170deg, #0c0d0f 0%, #050607 60%, #0a0b0d 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  /* 中间深蓝灰圆角屏 */
+  #tile .scr {
+    width: 76%;
+    height: 56%;
+    border-radius: 13%;
+    background: linear-gradient(170deg, #26303f 0%, #171e29 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(-6%);
+  }
+  /* 状态文字 */
+  #tile-zh {
+    font-size: 30vw;
+    font-weight: 700;
+    color: var(--fg, #4ade80);
+    line-height: 1;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    transition: color 320ms ease;
+  }
+
+  /* 底部文字标签：固定写 Hermes */
+  #label {
+    margin-top: 7.5vw;
+    font-size: clamp(10px, 22vw, 18px);
+    line-height: 1.45;
+    color: #fff;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .7);
+  }
+
+  /* 等你查看 / 失联：黑块整体慢呼吸 */
+  body.s-attention #tile .body,
+  body.s-offline #tile .body { animation: breathe 2.4s ease-in-out infinite; }
+</style>
+</head>
+<body class="s-idle">
+  <div id="frame"><div id="screen">
+    <div id="en">IDLE</div>
+    <div id="zh">空闲</div>
+  </div></div>
+
+  <div id="iconwrap">
+    <div id="tile">
+      <div class="body">
+        <div class="scr"><div id="tile-zh">空闲</div></div>
+      </div>
+    </div>
+    <div id="label">Hermes</div>
+  </div>
+<script src="renderer.js"></script>
+</body>
+</html>

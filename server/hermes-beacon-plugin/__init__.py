@@ -1,0 +1,169 @@
+"""hermes-beacon —— 把 Hermes 的工作状态推给本地状态服务。
+
+设计要点：hook 回调必须极快返回，绝不能拖慢 Hermes 的回合，
+所以这里只往内存队列里塞一条消息，由后台线程异步 POST 给
+http://127.0.0.1:8099/event。服务没起、超时、报错一律静默忽略。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import threading
+import time
+from typing import Any, Dict, Optional
+from urllib import request
+from urllib.error import URLError
+
+PET_ENDPOINT = os.environ.get("HERMES_BEACON_ENDPOINT", "http://127.0.0.1:8099/event")
+PET_TIMEOUT = float(os.environ.get("HERMES_BEACON_TIMEOUT", "1.2"))
+DEBUG = os.environ.get("HERMES_BEACON_DEBUG", "").strip().lower() in {"1", "true", "yes"}
+
+# 事件 -> (状态, 事件名)
+HOOKS: Dict[str, tuple] = {
+    "on_session_start": ("idle", "SessionStart"),
+    "pre_llm_call": ("thinking", "UserPromptSubmit"),
+    # post_llm_call 在一轮里会触发多次（每次工具调用后都会再问模型一次），
+    # 用它推 attention 会让灯在「工作 / 球在你这边」之间来回跳，所以只保持工作态。
+    "post_llm_call": ("working", "LlmDone"),
+    "pre_tool_call": ("working", "PreToolUse"),
+    "post_tool_call": ("working", "PostToolUse"),
+    # 回合真正结束（agent 循环停下）才把球交回给用户，这才是实时的「干完了」
+    "agent_loop_stopped": ("attention", "TurnEnd"),
+    "on_session_end": ("attention", "Stop"),
+    "on_session_finalize": ("idle", "SessionEnd"),
+    "on_session_reset": ("idle", "SessionStart"),
+}
+
+# 这些工具代表"并行/派生任务"
+JUGGLING_TOOLS = {"delegate_task", "spawn_agent", "parallel"}
+
+_queue: "queue.Queue[Optional[dict]]" = queue.Queue(maxsize=500)
+_worker_started = False
+_worker_lock = threading.Lock()
+
+
+def _debug(msg: str) -> None:
+    if not DEBUG:
+        return
+    try:
+        with open(os.path.join(os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")),
+                               "logs", "hermes-beacon.log"), "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
+    except Exception:
+        pass
+
+
+def _sender_loop() -> None:
+    while True:
+        try:
+            payload = _queue.get()
+            if payload is None:
+                return
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            req = request.Request(
+                PET_ENDPOINT,
+                data=body,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                request.urlopen(req, timeout=PET_TIMEOUT).read()
+            except (URLError, OSError, ValueError) as exc:
+                _debug(f"post failed: {exc}")
+            except Exception as exc:  # 永不抛出到 Hermes
+                _debug(f"post error: {exc}")
+        except Exception as exc:
+            _debug(f"sender loop error: {exc}")
+
+
+def _ensure_worker() -> None:
+    global _worker_started
+    if _worker_started:
+        return
+    with _worker_lock:
+        if _worker_started:
+            return
+        t = threading.Thread(target=_sender_loop, name="hermes-beacon-sender", daemon=True)
+        t.start()
+        _worker_started = True
+
+
+def _session_id(kwargs: Dict[str, Any]) -> str:
+    for key in ("session_id", "task_id", "conversation_id"):
+        value = kwargs.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return "default"
+
+
+def _platform(kwargs: Dict[str, Any]) -> str:
+    for key in ("platform", "channel", "surface"):
+        value = kwargs.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return ""
+
+
+def _result_has_error(result: Any) -> bool:
+    if not isinstance(result, dict):
+        return False
+    if result.get("error") or result.get("is_error") is True:
+        return True
+    if str(result.get("status", "")).lower() in {"error", "failed", "failure"}:
+        return True
+    return False
+
+
+def _emit(state: str, event: str, kwargs: Dict[str, Any], **extra: Any) -> None:
+    _ensure_worker()
+    payload = {
+        "state": state,
+        "event": event,
+        "ts": time.time(),
+        "session_id": _session_id(kwargs),
+        "platform": _platform(kwargs),
+    }
+    payload.update({k: v for k, v in extra.items() if v not in (None, "", {})})
+    try:
+        _queue.put_nowait(payload)
+    except queue.Full:
+        # 队列满说明服务端跟不上，丢掉这条即可，绝不阻塞 Hermes
+        _debug("queue full, drop event")
+
+
+def _make_callback(hook_name: str):
+    state, event = HOOKS[hook_name]
+
+    def callback(**kwargs: Any) -> None:
+        try:
+            extra: Dict[str, Any] = {}
+            tool_name = kwargs.get("tool_name") or kwargs.get("name") or ""
+            if isinstance(tool_name, str) and tool_name:
+                extra["tool"] = tool_name[:64]
+
+            if hook_name == "pre_tool_call":
+                if tool_name in JUGGLING_TOOLS:
+                    _emit("juggling", "SubagentStart", kwargs, **extra)
+                    return
+                if tool_name in {"clarify", "question"}:
+                    _emit("attention", "Notification", kwargs, **extra)
+                    return
+            if hook_name == "post_tool_call" and _result_has_error(kwargs.get("result")):
+                _emit("error", "PostToolUseFailure", kwargs, **extra)
+                return
+
+            _emit(state, event, kwargs, **extra)
+        except Exception as exc:  # hook 永不抛异常
+            _debug(f"callback error {hook_name}: {exc}")
+
+    callback.__name__ = f"hermes_beacon_{hook_name}"
+    return callback
+
+
+def register(ctx) -> None:
+    _ensure_worker()
+    for hook_name in HOOKS:
+        ctx.register_hook(hook_name, _make_callback(hook_name))
+    _debug(f"registered hooks: {list(HOOKS)}")

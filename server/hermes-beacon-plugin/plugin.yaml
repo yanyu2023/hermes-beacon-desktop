@@ -1,0 +1,15 @@
+name: hermes-beacon
+version: "1.0.0"
+description: "把 Hermes 的工作状态推给本地状态服务，供桌面状态灯显示。"
+author: "Hermes Agent"
+
+hooks:
+  - on_session_start
+  - pre_llm_call
+  - post_llm_call
+  - agent_loop_stopped
+  - pre_tool_call
+  - post_tool_call
+  - on_session_end
+  - on_session_finalize
+  - on_session_reset
