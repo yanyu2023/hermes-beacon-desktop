@@ -30,6 +30,10 @@ VALID_STATES = {
 # 状态衰减（秒）
 IDLE_AFTER = int(os.environ.get("BEACON_IDLE_AFTER", "60"))       # 干活态 60 秒无事件 -> idle
 ATTENTION_AFTER = int(os.environ.get("BEACON_ATTENTION_AFTER", "600"))  # 「球在你这边」10 分钟没回应 -> 普通 idle（不再呼吸）
+EVENT_LOG = os.environ.get(
+    "BEACON_EVENT_LOG",
+    os.path.join(os.path.expanduser("~"), ".hermes", "logs", "beacon-events.log"),
+)
 SLEEP_AFTER = int(os.environ.get("BEACON_SLEEP_AFTER", "1800"))    # 30 分钟无事件 -> sleeping
 FORGET_AFTER = int(os.environ.get("BEACON_FORGET_AFTER", "86400"))  # 24 小时清空
 
@@ -230,6 +234,23 @@ class Handler(BaseHTTPRequestHandler):
                 "ts": now,
                 "seq": int(_state.get("seq", 0)) + 1,
             })
+            snap_for_log = dict(_state)
+        if EVENT_LOG:
+            try:
+                with open(EVENT_LOG, "a", encoding="utf-8") as fh:
+                    fh.write(
+                        "%s #%d %-10s %-16s tool=%-14s sid=%s\n"
+                        % (
+                            time.strftime("%Y-%m-%d %H:%M:%S"),
+                            snap_for_log.get("seq", 0),
+                            snap_for_log.get("state", ""),
+                            snap_for_log.get("event", ""),
+                            snap_for_log.get("tool") or "-",
+                            str(snap_for_log.get("session_id") or "")[:26],
+                        )
+                    )
+            except Exception:
+                pass
             snapshot = dict(_state)
 
         # 每秒最多落盘一次
