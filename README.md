@@ -57,14 +57,17 @@
 
 把下面这段整个发给你的 Hermes，它会自己装好，最后给你一个地址：
 
-> 帮我把「Hermes 信使灯」的服务端装上，让我能在 Windows 桌面看到你的工作状态。
->
-> 1. 从 https://raw.githubusercontent.com/yanyu2023/hermes-beacon-desktop/master/server/beacon_http.py 下载，存到 ~/.hermes/scripts/beacon_http.py
-> 2. 把仓库里 server/hermes-beacon-plugin/ 整个目录放到 ~/.hermes/plugins/hermes-beacon/
-> 3. 在 ~/.hermes/config.yaml 的 plugins.enabled 里加上 hermes-beacon
-> 4. 建一个 systemd 服务跑 beacon_http.py，监听 8099，开机自启
-> 5. 重启网关让插件生效 —— 重启前先问我一句，别自己动手
-> 6. 装完给我一个能访问的地址（内网 IP:8099，或者帮我反代好的域名）
+```text
+帮我把「Hermes 信使灯」的服务端装上，让我能在 Windows 桌面看到你的工作状态。
+
+1. 从下面这个地址下载 beacon_http.py，存到 ~/.hermes/scripts/beacon_http.py
+   https://raw.githubusercontent.com/yanyu2023/hermes-beacon-desktop/master/server/beacon_http.py
+2. 把仓库里 server/hermes-beacon-plugin/ 整个目录放到 ~/.hermes/plugins/hermes-beacon/
+3. 在 ~/.hermes/config.yaml 的 plugins.enabled 里加上 hermes-beacon
+4. 建一个 systemd 服务跑 beacon_http.py，监听 8099，开机自启
+5. 重启网关让插件生效 —— 重启前先问我一句，别自己动手
+6. 装完给我一个能访问的地址（内网 IP:8099，或者帮我反代好的域名）
+```
 
 装完自检：浏览器打开 `http://你的IP:8099/health`，能返回一段 JSON 就说明服务端是好的。
 
