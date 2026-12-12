@@ -47,29 +47,38 @@ ipcRenderer.on('pet-state', (e, payload) => {
 })
 
 // —— 拖动窗口 ——
+// 用「拖动起点 + 绝对偏移」，不再用每次的增量（增量法会把取整误差一路累加）。
+// 主进程在 drag-start 时把窗口宽高整份记住，全程只改 x/y —— 之前在 Windows
+// 高 DPI 下用 setPosition(getPosition()+delta) 会让方块在拖动过程中一点点变大。
 let dragging = false
-let lastX = 0
-let lastY = 0
+let startX = 0
+let startY = 0
 
 window.addEventListener('mousedown', (ev) => {
   if (ev.button !== 0) return
   dragging = true
-  lastX = ev.screenX
-  lastY = ev.screenY
+  startX = ev.screenX
+  startY = ev.screenY
+  ipcRenderer.send('drag-start')
 })
 
 window.addEventListener('mousemove', (ev) => {
   if (!dragging) return
-  const dx = ev.screenX - lastX
-  const dy = ev.screenY - lastY
-  if (dx || dy) {
-    lastX = ev.screenX
-    lastY = ev.screenY
-    ipcRenderer.send('move-window', dx, dy)
-  }
+  ipcRenderer.send('drag-move', ev.screenX - startX, ev.screenY - startY)
 })
 
-window.addEventListener('mouseup', () => { dragging = false })
+window.addEventListener('mouseup', () => {
+  if (!dragging) return
+  dragging = false
+  ipcRenderer.send('drag-end')
+})
+
+// 鼠标在窗口外松开时 window 收不到 mouseup，靠 blur 兜底把拖动状态收尾
+window.addEventListener('blur', () => {
+  if (!dragging) return
+  dragging = false
+  ipcRenderer.send('drag-end')
+})
 
 // —— 滚轮缩放 ——
 window.addEventListener('wheel', (ev) => {

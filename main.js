@@ -453,11 +453,25 @@ ipcMain.handle('test-config', async (e, patch) => {
     return { ok: false, error: String(err && err.message || err) }
   }
 })
-ipcMain.on('move-window', (e, dx, dy) => {
+// 拖动：drag-start 时把窗口的完整 bounds 记下来，移动时只改 x/y，宽高全程钉死。
+// 旧写法 setPosition(getPosition()+delta) 是增量法，在 Windows 高 DPI 下每次
+// setPosition 都可能把尺寸重新量化，几十帧累积后方块肉眼可见地变大。
+let dragBounds = null
+ipcMain.on('drag-start', () => {
   if (!win) return
-  const [x, y] = win.getPosition()
-  win.setPosition(x + dx, y + dy)
+  const b = win.getBounds()
+  dragBounds = { x: b.x, y: b.y, width: b.width, height: b.height }
 })
+ipcMain.on('drag-move', (e, dx, dy) => {
+  if (!win || !dragBounds) return
+  win.setBounds({
+    x: dragBounds.x + Math.round(dx),
+    y: dragBounds.y + Math.round(dy),
+    width: dragBounds.width,
+    height: dragBounds.height
+  })
+})
+ipcMain.on('drag-end', () => { dragBounds = null })
 ipcMain.on('zoom-window', (e, dir) => {
   const s = sizeOf()
   let step
