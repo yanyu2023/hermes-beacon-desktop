@@ -7,6 +7,7 @@ Type=simple
 User=root
 Environment=HERMES_HOME=/root/.hermes
 Environment=BEACON_PORT=8099
+Environment=BEACON_IDLE_AFTER=600
 ExecStart=/usr/bin/python3 /root/.hermes/scripts/beacon_http.py
 Restart=always
 RestartSec=3
