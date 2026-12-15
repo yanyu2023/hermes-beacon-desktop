@@ -53,16 +53,21 @@ _reply_lock = threading.Lock()
 
 # 编号选项：行首 "1." "2、" "3)" 之类
 _OPTION_RE = re.compile(r"^\s*[1-9]\s*[.、)）]\s", re.M)
+# 光有编号列表不算「在问用户」——那多半只是展示清单（用户 2026-12-15 明确否掉这种误判）。
+# 还得有明确在请他拍板的措辞，才认作交球。
+_ASK_CUE_RE = re.compile(
+    r"(回\s*[1-9]|回个|回复|选哪|选\s*[1-9]|你选|你挑|你定|你要哪|要不要|说一声|告诉我|拍板|等你)"
+)
 
 
 def _asks_user(text: str) -> bool:
-    """这一轮回复是不是在等用户拍板：末尾有问号，或者给了两个以上编号选项。"""
+    """这一轮回复是不是在等用户拍板：末尾有问号，或者给了编号选项且明确请他选。"""
     if not text:
         return False
     tail = text[-800:]
     if "？" in tail or "?" in tail:
         return True
-    return len(_OPTION_RE.findall(tail)) >= 2
+    return len(_OPTION_RE.findall(tail)) >= 2 and bool(_ASK_CUE_RE.search(tail))
 
 
 def _debug(msg: str) -> None:
