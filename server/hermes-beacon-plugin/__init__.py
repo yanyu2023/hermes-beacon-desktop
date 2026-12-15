@@ -59,13 +59,30 @@ _ASK_CUE_RE = re.compile(
     r"(回\s*[1-9]|回个|回复|选哪|选\s*[1-9]|你选|你挑|你定|你要哪|要不要|说一声|告诉我|拍板|等你)"
 )
 
+# 引用/代码/链接里的问号不算提问：助手常会把规则原文（如「末尾带 ？ 才算」）
+# 或网址（?vm_i）原样贴出来，2026-12-15 因此误判过两次，灯无故绿闪 10 分钟。
+_FENCE_RE = re.compile(r"```.*?```", re.S)
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+_QUOTED_RE = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|‘[^’]*’|\"[^\"\n]*\"")
+_URL_RE = re.compile(r"https?://\S+")
+_QUESTION_RE = re.compile(r"？|\?(?![A-Za-z0-9_])")
+
+
+def _sanitize_reply(text: str) -> str:
+    """去掉代码块、行内代码、引号引用和网址，只留助手真正自己说的话。"""
+    out = _FENCE_RE.sub(" ", text)
+    out = _INLINE_CODE_RE.sub(" ", out)
+    out = _QUOTED_RE.sub(" ", out)
+    out = _URL_RE.sub(" ", out)
+    return out
+
 
 def _asks_user(text: str) -> bool:
     """这一轮回复是不是在等用户拍板：末尾有问号，或者给了编号选项且明确请他选。"""
     if not text:
         return False
-    tail = text[-800:]
-    if "？" in tail or "?" in tail:
+    tail = _sanitize_reply(text)[-800:]
+    if _QUESTION_RE.search(tail):
         return True
     return len(_OPTION_RE.findall(tail)) >= 2 and bool(_ASK_CUE_RE.search(tail))
 
