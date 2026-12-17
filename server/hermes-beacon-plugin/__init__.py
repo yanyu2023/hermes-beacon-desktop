@@ -49,6 +49,12 @@ _queue: "queue.Queue[Optional[dict]]" = queue.Queue(maxsize=500)
 _worker_started = False
 _worker_lock = threading.Lock()
 
+# 回合收尾后，后台的技能/记忆复盘（bg-review）会用同一个 session_id 继续调工具，
+# pre_tool_call / post_tool_call 照常触发 —— 那些事件不能把灯重新点成「工作中」。
+# 记下已收尾的会话；直到下一次 pre_llm_call（用户新发一轮）才恢复上报。
+_closed_sessions: set = set()
+_closed_lock = threading.Lock()
+
 # 最近一轮的回复文本（按 session_id），用来判断这轮是不是在问用户。
 # post_llm_call 先于 on_session_end 触发（同一 turn_finalizer 内先后执行），
 # 所以 on_session_end 时能拿到本轮最终回复。
@@ -191,6 +197,23 @@ def _make_callback(hook_name: str):
                 extra["tool"] = tool_name[:64]
 
             sid = _session_id(kwargs)
+
+            # 新一轮开始：这个会话重新算「进行中」
+            if hook_name == "pre_llm_call":
+                with _closed_lock:
+                    _closed_sessions.discard(sid)
+
+            # 收尾之后的后台复盘（同 session_id 的 skill_manage 等工具事件）一律不上报
+            if hook_name in ("pre_tool_call", "post_tool_call", "post_llm_call"):
+                with _closed_lock:
+                    if sid in _closed_sessions:
+                        _debug(f"skip bg event {hook_name} sid={sid} tool={tool_name}")
+                        return
+
+            # 回合收尾本身要发（done/等待/空闲），发完把该会话标成已收尾
+            if hook_name in ("on_session_end", "on_session_finalize", "on_session_reset"):
+                with _closed_lock:
+                    _closed_sessions.add(sid)
 
             # 先记下本轮最终回复，on_session_end 时用来判断要不要交球
             if hook_name == "post_llm_call":
