@@ -22,18 +22,22 @@ PET_TIMEOUT = float(os.environ.get("HERMES_BEACON_TIMEOUT", "1.2"))
 DEBUG = os.environ.get("HERMES_BEACON_DEBUG", "").strip().lower() in {"1", "true", "yes"}
 
 # 事件 -> (状态, 事件名)
+# 六态：idle 空闲 / working 工作 / waiting 等你 / done 完成 / error 出错 / offline 失联
 HOOKS: Dict[str, tuple] = {
     "on_session_start": ("idle", "SessionStart"),
-    "pre_llm_call": ("thinking", "UserPromptSubmit"),
+    "pre_llm_call": ("working", "UserPromptSubmit"),
     # post_llm_call 在一轮里会触发多次（每次工具调用后都会再问模型一次），
-    # 用它推 attention 会让灯在「工作 / 球在你这边」之间来回跳，所以只保持工作态。
+    # 它只表示「模型这步想完了」，保持工作态。
     "post_llm_call": ("working", "LlmDone"),
     "pre_tool_call": ("working", "PreToolUse"),
     "post_tool_call": ("working", "PostToolUse"),
     # 中断（/stop、/new 打断）不是「等你回话」，别闪
     "agent_loop_stopped": ("idle", "Interrupted"),
-    # 回合结束默认放回不闪的空闲；只有这一轮真的在问用户（见 _asks_user）才交球闪烁
-    "on_session_end": ("idle", "TurnEnd"),
+    # 「等你」优先靠真实事件：真的向用户要输入才算，不靠读回复文本猜
+    "on_human_input_request": ("waiting", "AskUser"),
+    "on_human_input_resolved": ("working", "UserReplied"),
+    # 回合结束：这一轮正常做完 -> done（亮 60 秒）；在问用户 -> waiting；啥也没问 -> idle
+    "on_session_end": ("done", "TurnEnd"),
     "on_session_finalize": ("idle", "SessionEnd"),
     "on_session_reset": ("idle", "SessionStart"),
 }
@@ -197,7 +201,7 @@ def _make_callback(hook_name: str):
                 _emit("working", "LlmDone", kwargs)
                 return
 
-            # 回合收尾：中断 -> 不闪；这轮在问用户 -> 交球闪烁；其余 -> 普通空闲
+            # 回合收尾：中断 -> 空闲；这一轮在问用户 -> 等你；正常做完 -> 完成
             if hook_name == "on_session_end":
                 with _reply_lock:
                     item = _last_reply.pop(sid, None)
@@ -205,9 +209,10 @@ def _make_callback(hook_name: str):
                 if kwargs.get("interrupted"):
                     _emit("idle", "Interrupted", kwargs)
                 elif _asks_user(text):
-                    _emit("attention", "AskUser", kwargs)
+                    # 兜底：hook 没报「要用户输入」，但回复确实在请他拍板
+                    _emit("waiting", "AskUser", kwargs)
                 else:
-                    _emit("idle", "TurnEnd", kwargs)
+                    _emit("done", "TurnEnd", kwargs)
                 return
 
             if hook_name == "pre_tool_call":
@@ -215,7 +220,7 @@ def _make_callback(hook_name: str):
                     _emit("juggling", "SubagentStart", kwargs, **extra)
                     return
                 if tool_name in {"clarify", "question"}:
-                    _emit("attention", "Notification", kwargs, **extra)
+                    _emit("waiting", "AskUser", kwargs, **extra)
                     return
             if hook_name == "post_tool_call" and _result_has_error(kwargs.get("result")):
                 _emit("error", "PostToolUseFailure", kwargs, **extra)
@@ -231,6 +236,12 @@ def _make_callback(hook_name: str):
 
 def register(ctx) -> None:
     _ensure_worker()
+    registered = []
     for hook_name in HOOKS:
-        ctx.register_hook(hook_name, _make_callback(hook_name))
-    _debug(f"registered hooks: {list(HOOKS)}")
+        try:
+            ctx.register_hook(hook_name, _make_callback(hook_name))
+            registered.append(hook_name)
+        except (ValueError, KeyError) as exc:
+            # 旧版 Hermes 没有「要用户输入」这类 hook，注册不上就跳过，别让整个插件加载失败
+            _debug(f"skip hook {hook_name}: {exc}")
+    _debug(f"registered hooks: {registered}")

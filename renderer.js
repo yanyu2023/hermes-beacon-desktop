@@ -3,17 +3,20 @@ const { ipcRenderer } = require('electron')
 // 服务端状态 -> 屏幕显示（只保留四种）
 // en/zh 给黑屏小屏模式，icon 给仿桌面图标模式（字更短，塞得进方块）
 const MAP = {
-  working:      { cls: 's-working',   en: 'WORKING', zh: '工作中', icon: '工作' },
-  thinking:     { cls: 's-working',   en: 'WORKING', zh: '工作中', icon: '工作' },
-  juggling:     { cls: 's-working',   en: 'WORKING', zh: '工作中', icon: '工作' },
-  error:        { cls: 's-error',     en: 'ERROR',   zh: '出错了', icon: '出错' },
-  idle:         { cls: 's-idle',      en: 'IDLE',    zh: '空闲',   icon: '空闲' },
-  sleeping:     { cls: 's-idle',      en: 'IDLE',    zh: '空闲',   icon: '空闲' },
-  // 球在你这边（回合答完 / 等你回答）：文字仍是空闲，绿色慢呼吸
-  attention:    { cls: 's-attention', en: 'IDLE',    zh: '空闲',   icon: '空闲' },
-  notification: { cls: 's-attention', en: 'IDLE',    zh: '空闲',   icon: '空闲' },
-  offline:      { cls: 's-offline',   en: 'OFFLINE', zh: '失联',   icon: '失联' }
+  // —— 六态：空闲灰 / 工作蓝 / 等你橙呼吸 / 完成绿 / 出错红 / 失联红呼吸 ——
+  idle:      { cls: 's-idle',    en: 'IDLE',    zh: '空闲', icon: '空闲' },
+  sleeping:  { cls: 's-idle',    en: 'IDLE',    zh: '空闲', icon: '空闲' },
+  working:   { cls: 's-working', en: 'WORKING', zh: '工作', icon: '工作' },
+  thinking:  { cls: 's-working', en: 'WORKING', zh: '工作', icon: '工作' },
+  juggling:  { cls: 's-working', en: 'WORKING', zh: '工作', icon: '工作' },
+  waiting:   { cls: 's-waiting', en: 'WAIT',    zh: '等你', icon: '等你' },
+  done:      { cls: 's-done',    en: 'DONE',    zh: '完成', icon: '完成' },
+  error:     { cls: 's-error',   en: 'ERROR',   zh: '出错', icon: '出错' },
+  offline:   { cls: 's-offline', en: 'OFFLINE', zh: '失联', icon: '失联' }
 }
+
+// 兼容旧服务端：attention / notification 一律当「等你」
+for (const alias of ['attention', 'notification']) MAP[alias] = MAP.waiting
 
 const $en = document.getElementById('en')
 const $zh = document.getElementById('zh')

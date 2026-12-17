@@ -182,13 +182,13 @@ function requestState() {
 
 // 托盘图标：按状态切换（同一造型，只换颜色）
 const TRAY_ICON = {
+  idle: 'tray-idle',
+  sleeping: 'tray-idle',
   working: 'tray-working',
   thinking: 'tray-working',
   juggling: 'tray-working',
-  idle: 'tray-idle',
-  sleeping: 'tray-idle',
-  attention: 'tray-attention',
-  notification: 'tray-attention',
+  waiting: 'tray-waiting',
+  done: 'tray-done',
   error: 'tray-error',
   offline: 'tray-offline'
 }
@@ -213,13 +213,15 @@ function setTrayIcon(state) {
     }
   }
 
-  // 球在你这边：圆点和右下斜杠一起闪（2.4 秒一个来回，跟主窗口呼吸同节奏）
-  if (state === 'attention' || state === 'notification') {
+  // 等你 / 失联：圆点和右下斜杠一起闪（1.2 秒一轮，跟主窗口呼吸同节奏）
+  const BLINK = { waiting: 'tray-waiting', offline: 'tray-offline' }
+  if (BLINK[state]) {
+    const base = BLINK[state]
     let dim = false
     blinkTimer = setInterval(() => {
       if (!tray) return
       dim = !dim
-      const f = dim ? 'tray-attention-dim.png' : 'tray-attention.png'
+      const f = dim ? base + '-dim.png' : base + '.png'
       const im = nativeImage.createFromPath(path.join(__dirname, 'assets', f))
       if (!im.isEmpty()) tray.setImage(im)
     }, 1200)
@@ -269,14 +271,14 @@ async function poll() {
 }
 
 const STATE_TEXT = {
-  working: '工作中',
-  thinking: '工作中',
-  juggling: '工作中',
-  notification: '工作中',
-  error: '出错了',
   idle: '空闲',
-  attention: '空闲',
   sleeping: '空闲',
+  working: '工作',
+  thinking: '工作',
+  juggling: '工作',
+  waiting: '等你',
+  done: '完成',
+  error: '出错',
   offline: '失联'
 }
 

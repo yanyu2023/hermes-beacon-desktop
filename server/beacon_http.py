@@ -21,15 +21,18 @@ from urllib.parse import parse_qs, urlparse
 LISTEN_HOST = os.environ.get("BEACON_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("BEACON_PORT", "8099"))
 
-# 允许的状态（与 Calico 主题一致）
+# 允许的状态（六态：空闲 / 工作 / 等你 / 完成 / 出错 / 失联）
 VALID_STATES = {
     "idle", "thinking", "working", "juggling", "error",
-    "attention", "notification", "sleeping", "offline",
+    "waiting", "done", "sleeping", "offline",
 }
+# 旧名兼容：外部脚本可能还在发 attention / notification，收进来转成 waiting，别让它们 400
+ALIASES = {"attention": "waiting", "notification": "waiting"}
 
 # 状态衰减（秒）
 IDLE_AFTER = int(os.environ.get("BEACON_IDLE_AFTER", "60"))       # 干活态 60 秒无事件 -> idle
-ATTENTION_AFTER = int(os.environ.get("BEACON_ATTENTION_AFTER", "600"))  # 「球在你这边」10 分钟没回应 -> 普通 idle（不再呼吸）
+WAITING_AFTER = int(os.environ.get("BEACON_WAITING_AFTER", "600"))  # 「等你」10 分钟没回应 -> idle（不再呼吸）
+DONE_AFTER = int(os.environ.get("BEACON_DONE_AFTER", "60"))       # 「完成」亮 60 秒 -> idle
 EVENT_LOG = os.environ.get(
     "BEACON_EVENT_LOG",
     os.path.join(os.path.expanduser("~"), ".hermes", "logs", "beacon-events.log"),
@@ -81,6 +84,8 @@ def _bootstrap() -> None:
     try:
         if SNAPSHOT.exists():
             data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                data["state"] = ALIASES.get(str(data.get("state") or ""), data.get("state"))
             if isinstance(data, dict) and data.get("state") in VALID_STATES:
                 _state.update({k: data.get(k, _state[k]) for k in _state})
     except Exception:
@@ -99,10 +104,13 @@ def _effective() -> dict:
         state, snap["tool"] = "offline", ""
     elif age > SLEEP_AFTER:
         state, snap["tool"] = "sleeping", ""
-    elif age > ATTENTION_AFTER and state == "attention":
-        # 回合答完在等你回话，超过 10 分钟还没动静就退回普通空闲，不再呼吸
+    elif age > WAITING_AFTER and state == "waiting":
+        # 在等你回话，超过 10 分钟还没动静就退回普通空闲，不再呼吸
         state, snap["tool"] = "idle", ""
-    elif age > IDLE_AFTER and state in {"working", "thinking", "juggling", "notification"}:
+    elif age > DONE_AFTER and state == "done":
+        # 「完成」只亮一小会儿，之后回到不闪的空闲
+        state, snap["tool"] = "idle", ""
+    elif age > IDLE_AFTER and state in {"working", "thinking", "juggling"}:
         state, snap["tool"] = "idle", ""
 
     out = {
@@ -215,6 +223,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         state = str(data.get("state") or "").strip().lower()
+        state = ALIASES.get(state, state)
         if state not in VALID_STATES:
             self._json(400, {"error": f"unknown state: {state}"})
             return

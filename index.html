@@ -82,10 +82,53 @@
     transition: color 320ms ease;
   }
 
-  /* —— 四种状态配色 —— */
-  body.s-working #en { color: #2ec7f0; text-shadow: 0 0 1.6vmin rgba(46,199,240,0.55); }
+  /* —— 六态配色：空闲灰 / 工作蓝 / 等你橙 / 完成绿 / 出错红 / 失联红呼吸 —— */
+  @keyframes breathe { 0%,100% { opacity: 1; } 50% { opacity: 0.62; } }
 
+  /* 空闲：灰，不闪 */
+  body.s-idle #en { color: #94a3b8; text-shadow: 0 0 1.2vmin rgba(148,163,184,0.30); }
+  body.s-idle #zh { color: #cbd5e1; }
+  body.s-idle #frame {
+    background: linear-gradient(160deg,
+      rgba(203,213,225,0.75) 0%, rgba(100,116,139,0.45) 30%,
+      rgba(30,41,59,0.45) 70%, rgba(148,163,184,0.7) 100%);
+    box-shadow: 0 0 3vmin rgba(100,116,139,0.18);
+  }
+
+  /* 工作：蓝，不闪 */
+  body.s-working #en { color: #38bdf8; text-shadow: 0 0 1.6vmin rgba(56,189,248,0.55); }
+  body.s-working #zh { color: #dbeafe; }
+  body.s-working #frame {
+    background: linear-gradient(160deg,
+      rgba(125,211,252,0.95) 0%, rgba(14,165,233,0.55) 20%,
+      rgba(30,58,138,0.35) 50%, rgba(56,189,248,0.9) 100%);
+    box-shadow: 0 0 5vmin rgba(56,189,248,0.28), 0 0 1.6vmin rgba(125,211,252,0.35);
+  }
+
+  /* 等你：橙，慢呼吸 */
+  body.s-waiting #en { color: #f59e0b; text-shadow: 0 0 1.6vmin rgba(245,158,11,0.55); }
+  body.s-waiting #zh { color: #fef3c7; }
+  body.s-waiting #frame {
+    background: linear-gradient(160deg,
+      rgba(253,230,138,0.95) 0%, rgba(245,158,11,0.6) 25%,
+      rgba(120,53,15,0.45) 70%, rgba(251,191,36,0.95) 100%);
+    box-shadow: 0 0 4.5vmin rgba(245,158,11,0.30), 0 0 1.6vmin rgba(253,230,138,0.4);
+  }
+  body.s-waiting #screen { animation: breathe 2.4s ease-in-out infinite; }
+
+  /* 完成：绿，不闪 */
+  body.s-done #en { color: #34d399; text-shadow: 0 0 1.6vmin rgba(52,211,153,0.50); }
+  body.s-done #zh { color: #d6f5e6; }
+  body.s-done #frame {
+    background: linear-gradient(160deg,
+      rgba(167,243,208,0.95) 0%, rgba(16,185,129,0.55) 25%,
+      rgba(6,78,59,0.45) 70%, rgba(52,211,153,0.9) 100%);
+    box-shadow: 0 0 4vmin rgba(16,185,129,0.26);
+  }
+
+  /* 出错：红，不闪 */
   body.s-error #en { color: #ff5d5d; text-shadow: 0 0 1.6vmin rgba(255,93,93,0.55); }
+  body.s-error #zh { color: #ffe0e0; }
   body.s-error #frame {
     background: linear-gradient(160deg,
       rgba(252,165,165,0.95) 0%, rgba(239,68,68,0.55) 20%,
@@ -93,35 +136,14 @@
     box-shadow: 0 0 5vmin rgba(239,68,68,0.30), 0 0 1.6vmin rgba(252,165,165,0.35);
   }
 
-  body.s-idle #en { color: #34d399; text-shadow: 0 0 1.2vmin rgba(52,211,153,0.35); }
-  body.s-idle #zh { color: #d6f5e6; }
-  body.s-idle #frame {
-    background: linear-gradient(160deg,
-      rgba(110,231,183,0.75) 0%, rgba(16,185,129,0.45) 30%,
-      rgba(6,78,59,0.45) 70%, rgba(52,211,153,0.7) 100%);
-    box-shadow: 0 0 3vmin rgba(16,185,129,0.20);
-  }
-
-  /* 球在你这边：同样显示空闲，但加慢呼吸 */
-  body.s-attention #en { color: #34d399; text-shadow: 0 0 1.6vmin rgba(52,211,153,0.55); }
-  body.s-attention #zh { color: #ffffff; text-shadow: 0 0 2vmin rgba(255,255,255,0.18); }
-  body.s-attention #frame {
-    background: linear-gradient(160deg,
-      rgba(167,243,208,0.95) 0%, rgba(16,185,129,0.6) 25%,
-      rgba(6,78,59,0.45) 70%, rgba(52,211,153,0.95) 100%);
-    box-shadow: 0 0 4.5vmin rgba(16,185,129,0.30), 0 0 1.6vmin rgba(167,243,208,0.4);
-  }
-  body.s-attention #screen { animation: breathe 2.4s ease-in-out infinite; }
-
-  @keyframes breathe { 0%,100% { opacity: 1; } 50% { opacity: 0.62; } }
-
-  body.s-offline #en { color: #e0a93a; text-shadow: 0 0 1.2vmin rgba(224,169,58,0.40); }
-  body.s-offline #zh { color: #f0d08a; }
+  /* 失联：红，慢呼吸（与出错同色，靠闪不闪区分） */
+  body.s-offline #en { color: #ff5d5d; text-shadow: 0 0 1.6vmin rgba(255,93,93,0.55); }
+  body.s-offline #zh { color: #ffe0e0; }
   body.s-offline #frame {
     background: linear-gradient(160deg,
-      rgba(253,224,71,0.70) 0%, rgba(161,98,7,0.45) 30%,
-      rgba(66,32,6,0.50) 70%, rgba(234,179,8,0.70) 100%);
-    box-shadow: 0 0 3vmin rgba(234,179,8,0.22);
+      rgba(252,165,165,0.95) 0%, rgba(239,68,68,0.55) 20%,
+      rgba(127,29,29,0.35) 50%, rgba(220,38,38,0.9) 100%);
+    box-shadow: 0 0 5vmin rgba(239,68,68,0.30), 0 0 1.6vmin rgba(252,165,165,0.35);
   }
   body.s-offline #screen { animation: breathe 2.4s ease-in-out infinite; }
 
@@ -138,11 +160,12 @@
   }
 
   /* 状态色变量（icon 模式用，深蓝灰屏配亮色字；语义与托盘一致） */
-  body.s-working   { --fg: #fcd34d; }   /* 工作中：黄 */
-  body.s-idle      { --fg: #4ade80; }   /* 空闲：绿 */
-  body.s-attention { --fg: #4ade80; }   /* 等你查看：绿（靠呼吸区分） */
-  body.s-error     { --fg: #f87171; }   /* 出错了：红 */
-  body.s-offline   { --fg: #cbd5e1; }   /* 失联：灰 */
+  body.s-idle      { --fg: #94a3b8; }   /* 空闲：灰 */
+  body.s-working   { --fg: #38bdf8; }   /* 工作：蓝 */
+  body.s-waiting   { --fg: #f59e0b; }   /* 等你：橙 */
+  body.s-done      { --fg: #34d399; }   /* 完成：绿 */
+  body.s-error     { --fg: #f87171; }   /* 出错：红 */
+  body.s-offline   { --fg: #ef4444; }   /* 失联：红（靠呼吸区分） */
 
   /* 外层白色细框（3%）+ 外阴影 */
   #tile {
@@ -202,8 +225,8 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .7);
   }
 
-  /* 等你查看 / 失联：黑块整体慢呼吸 */
-  body.s-attention #tile .body,
+  /* 等你 / 失联：黑块整体慢呼吸 */
+  body.s-waiting #tile .body,
   body.s-offline #tile .body { animation: breathe 2.4s ease-in-out infinite; }
 </style>
 </head>

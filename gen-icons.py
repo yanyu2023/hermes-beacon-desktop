@@ -65,11 +65,12 @@ import math
 from PIL import ImageFilter
 
 TRAY_STATES = {
-    "working":   (250, 204, 21),   # 黄 #facc15
-    "idle":      (34, 197, 94),    # 绿 #22c55e
-    "attention": (34, 197, 94),    # 绿（同空闲，靠闪烁区分）
-    "error":     (239, 68, 68),    # 红 #ef4444
-    "offline":   (203, 213, 225),  # 浅灰 #cbd5e1（再暗在深色任务栏上看不见）
+    "idle":    (148, 163, 184),  # 灰 #94a3b8
+    "working": (56, 189, 248),   # 蓝 #38bdf8
+    "waiting": (245, 158, 11),   # 橙 #f59e0b（闪烁）
+    "done":    (52, 211, 153),   # 绿 #34d399
+    "error":   (248, 113, 113),  # 红 #f87171
+    "offline": (239, 68, 68),    # 红 #ef4444（与出错同色，靠闪烁区分）
 }
 
 
@@ -131,12 +132,13 @@ for name, fg in TRAY_STATES.items():
     draw_tray(32, fg).save(f"{OUT}/tray-{name}.png")
     draw_tray(64, fg).save(f"{OUT}/tray-{name}@2x.png")
 
-# 「等你查看」额外生成一帧暗的，供托盘闪烁用（2.4s 一个来回，与主窗口呼吸同节奏）
-for size, suffix in ((32, ""), (64, "@2x")):
-    im = draw_tray(size, TRAY_STATES["attention"])
-    dim = im.copy()
-    dim.putalpha(dim.getchannel("A").point(lambda v: int(v * 0.5)))
-    dim.save(f"{OUT}/tray-attention-dim{suffix}.png")
+# 「等你」「失联」各生成一帧暗的，供托盘闪烁用（1.2s 一轮，与主窗口呼吸同节奏）
+for blink_name in ("waiting", "offline"):
+    for size, suffix in ((32, ""), (64, "@2x")):
+        im = draw_tray(size, TRAY_STATES[blink_name])
+        dim = im.copy()
+        dim.putalpha(dim.getchannel("A").point(lambda v: int(v * 0.5)))
+        dim.save(f"{OUT}/tray-{blink_name}-dim{suffix}.png")
 
 # 默认托盘（无状态时用 working 色）
 draw_tray(32, TRAY_STATES["working"]).save(f"{OUT}/tray.png")
